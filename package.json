@@ -1,0 +1,37 @@
+{
+  "name": "directus-extension-formula-field",
+  "version": "1.2.0",
+  "description": "Extension de Directus para mostrar valores calculados con formulas avanzadas y mapas de calor",
+  "keywords": ["directus", "directus-extension", "formula", "calculated", "heatmap"],
+  "type": "module",
+  "directus:extension": {
+    "type": "bundle",
+    "path": {
+      "app": "dist/app.js",
+      "api": "dist/api.js"
+    },
+    "entries": [
+      {
+        "type": "interface",
+        "name": "formula-field-interface",
+        "source": "src/interface/index.ts"
+      },
+      {
+        "type": "display",
+        "name": "formula-field-display",
+        "source": "src/display/index.ts"
+      }
+    ],
+    "host": "^11.0.0"
+  },
+  "scripts": {
+    "build": "directus-extension build",
+    "dev": "directus-extension build -w --no-minify"
+  },
+  "devDependencies": {
+    "@directus/extensions-sdk": "^12.0.0",
+    "@types/node": "^20.0.0",
+    "typescript": "^5.0.0",
+    "vue": "^3.4.0"
+  }
+}

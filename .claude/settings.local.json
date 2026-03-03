@@ -1,0 +1,15 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm run build:*)",
+      "WebSearch",
+      "WebFetch(domain:github.com)",
+      "WebFetch(domain:raw.githubusercontent.com)",
+      "Bash(npm install:*)",
+      "Bash(dir:*)",
+      "Bash(findstr:*)",
+      "Bash(Select-String -Path \"C:\\\\Users\\\\apadillah\\\\Documents\\\\Directus\\\\extensions\\\\directus-extension-formula-field\\\\dist\\\\app.js\" -Pattern \"FormulaDisplay\")",
+      "Bash(Select-Object -First 3)"
+    ]
+  }
+}
