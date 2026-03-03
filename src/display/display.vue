@@ -1,181 +1,140 @@
 <template>
-  <div class="formula-display" :style="containerStyles">
-    <span v-if="hasError" class="error-indicator" :title="errorMessage">
-      <v-icon name="error" small />
-    </span>
-    <span class="formula-value">{{ displayValue }}</span>
-  </div>
+  <span class="formula-display" :style="containerStyles">{{ displayValue }}</span>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted } from 'vue';
-import { evaluateFormula } from './formula-parser';
-import { formatValue, getDefaultFormatOptions } from './formatter';
-import { evaluateHeatmap, parseHeatmapRules, generateHeatmapStyles } from './heatmap';
-import type { FormatOptions, HeatmapRule, HeatmapResult } from './types';
-
-// Debug: Log when component mounts
-onMounted(() => {
-  console.log('[FormulaDisplay] Component mounted');
-});
+import { computed } from 'vue';
 
 interface Props {
   value: any;
-  item?: Record<string, any>;
-  formula?: string;
-  outputFormat?: 'number' | 'currency' | 'percent' | 'date' | 'text';
   decimals?: number;
+  prefix?: string;
+  suffix?: string;
+  nullDisplay?: string;
+  outputFormat?: 'number' | 'currency' | 'percent' | 'date' | 'text';
   currencySymbol?: string;
   currencyPosition?: 'before' | 'after';
   locale?: string;
   thousandsSeparator?: boolean;
-  prefix?: string;
-  suffix?: string;
-  nullDisplay?: string;
   heatmapEnabled?: boolean;
-  heatmapRules?: HeatmapRule[] | string;
+  heatmapRules?: any[];
   defaultColor?: string;
   defaultBackgroundColor?: string;
-  debugMode?: boolean;
 }
 
 const props = withDefaults(defineProps<Props>(), {
-  formula: '',
-  outputFormat: 'text',
   decimals: 2,
+  prefix: '',
+  suffix: '',
+  nullDisplay: '--',
+  outputFormat: 'text',
   currencySymbol: '$',
   currencyPosition: 'before',
   locale: 'en-US',
   thousandsSeparator: true,
-  prefix: '',
-  suffix: '',
-  nullDisplay: '--',
   heatmapEnabled: false,
   heatmapRules: () => [],
   defaultColor: '',
   defaultBackgroundColor: '',
-  debugMode: false,
 });
 
-// Compute the formula result
-const formulaResult = computed(() => {
-  // Always log for debugging
-  console.log('[FormulaDisplay] === Evaluating ===');
-  console.log('[FormulaDisplay] props.value:', props.value);
-  console.log('[FormulaDisplay] props.formula:', props.formula);
-  console.log('[FormulaDisplay] props.item:', props.item);
-  console.log('[FormulaDisplay] All props:', { ...props });
+// Format the value for display
+const displayValue = computed(() => {
+  const val = props.value;
 
-  // PRIORITY 1: If we have a value from the DB (calculated by hook), use it
-  if (props.value !== null && props.value !== undefined && props.value !== '') {
-    console.log('[FormulaDisplay] Using DB value:', props.value);
-    return { value: props.value, error: null };
+  // Handle null/undefined
+  if (val === null || val === undefined || val === '') {
+    return props.nullDisplay;
   }
 
-  // PRIORITY 2: If no DB value but we have a formula and item data, calculate it
-  if (props.formula && props.formula.trim() !== '') {
-    const itemData = props.item || {};
+  // Convert to number if needed
+  const numVal = typeof val === 'string' ? parseFloat(val) : val;
 
-    // Check if we have the required data
-    if (Object.keys(itemData).length === 0) {
-      console.log('[FormulaDisplay] No item data available, showing null');
-      return { value: null, error: null };
-    }
-
-    try {
-      const result = evaluateFormula(props.formula, itemData, props.debugMode);
-      console.log('[FormulaDisplay] Calculated result:', result);
-      return { value: result, error: null };
-    } catch (error) {
-      const errorMsg = error instanceof Error ? error.message : String(error);
-      console.error('[FormulaDisplay] Evaluation error:', error);
-      return { value: null, error: errorMsg };
-    }
+  // If it's not a valid number, return as string
+  if (typeof numVal !== 'number' || isNaN(numVal)) {
+    return `${props.prefix}${val}${props.suffix}`;
   }
 
-  // No value and no formula
-  console.log('[FormulaDisplay] No value and no formula');
-  return { value: null, error: null };
+  // Format based on output format
+  let formatted: string;
+
+  switch (props.outputFormat) {
+    case 'currency':
+      formatted = formatNumber(numVal);
+      if (props.currencyPosition === 'before') {
+        formatted = `${props.currencySymbol}${formatted}`;
+      } else {
+        formatted = `${formatted} ${props.currencySymbol}`;
+      }
+      break;
+
+    case 'percent':
+      formatted = `${formatNumber(numVal)}%`;
+      break;
+
+    case 'number':
+      formatted = formatNumber(numVal);
+      break;
+
+    default:
+      formatted = formatNumber(numVal);
+  }
+
+  return `${props.prefix}${formatted}${props.suffix}`;
 });
 
-// Check if there's an error
-const hasError = computed(() => formulaResult.value.error !== null);
-const errorMessage = computed(() => formulaResult.value.error || '');
+// Format number with locale and separators
+function formatNumber(num: number): string {
+  if (props.thousandsSeparator) {
+    return num.toLocaleString(props.locale, {
+      minimumFractionDigits: props.decimals,
+      maximumFractionDigits: props.decimals,
+    });
+  }
+  return num.toFixed(props.decimals);
+}
 
-// Get format options
-const formatOptions = computed<FormatOptions>(() => ({
-  ...getDefaultFormatOptions(),
-  outputFormat: props.outputFormat,
-  decimals: props.decimals,
-  currencySymbol: props.currencySymbol,
-  currencyPosition: props.currencyPosition,
-  locale: props.locale,
-  thousandsSeparator: props.thousandsSeparator,
-  prefix: props.prefix,
-  suffix: props.suffix,
-  nullDisplay: props.nullDisplay,
-}));
-
-// Evaluate heatmap
-const heatmapResult = computed<HeatmapResult>(() => {
-  if (!props.heatmapEnabled) {
+// Evaluate heatmap rules and return matching style
+const containerStyles = computed(() => {
+  if (!props.heatmapEnabled || !props.heatmapRules?.length) {
     return {
-      color: props.defaultColor || null,
-      backgroundColor: props.defaultBackgroundColor || null,
-      label: null,
+      color: props.defaultColor || undefined,
+      backgroundColor: props.defaultBackgroundColor || undefined,
     };
   }
 
-  const rules = parseHeatmapRules(props.heatmapRules);
-  return evaluateHeatmap(
-    formulaResult.value.value,
-    rules,
-    props.defaultColor,
-    props.defaultBackgroundColor
-  );
-});
+  const val = props.value;
+  const numVal = typeof val === 'string' ? parseFloat(val) : val;
 
-// Format the display value
-const displayValue = computed(() => {
-  if (hasError.value) {
-    return props.nullDisplay || '--';
+  if (typeof numVal !== 'number' || isNaN(numVal)) {
+    return {};
   }
 
-  // If heatmap has a label, use it
-  if (heatmapResult.value.label) {
-    return heatmapResult.value.label;
+  // Find matching rule
+  for (const rule of props.heatmapRules) {
+    const min = rule.min !== null && rule.min !== undefined ? rule.min : -Infinity;
+    const max = rule.max !== null && rule.max !== undefined ? rule.max : Infinity;
+
+    if (numVal >= min && numVal <= max) {
+      return {
+        color: rule.color || props.defaultColor || undefined,
+        backgroundColor: rule.backgroundColor || props.defaultBackgroundColor || undefined,
+        padding: rule.backgroundColor ? '2px 6px' : undefined,
+        borderRadius: rule.backgroundColor ? '4px' : undefined,
+      };
+    }
   }
 
-  return formatValue(formulaResult.value.value, formatOptions.value);
-});
-
-// Generate container styles
-const containerStyles = computed(() => {
-  return generateHeatmapStyles(heatmapResult.value);
+  return {
+    color: props.defaultColor || undefined,
+    backgroundColor: props.defaultBackgroundColor || undefined,
+  };
 });
 </script>
 
 <style scoped>
 .formula-display {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  max-width: 100%;
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
-}
-
-.formula-value {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.error-indicator {
-  color: var(--theme--danger);
-  flex-shrink: 0;
-  cursor: help;
-}
-
-.error-indicator :deep(.v-icon) {
-  --v-icon-color: var(--theme--danger);
 }
 </style>

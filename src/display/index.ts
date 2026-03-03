@@ -23,8 +23,8 @@ function extractFieldsFromFormula(formula: string): string[] {
 }
 
 export default defineDisplay({
-  id: 'formula-field',
-  name: 'Campo con Formula',
+  id: 'formula-display',
+  name: 'Formula',
   description: 'Muestra valores calculados con formulas avanzadas y mapas de calor',
   icon: 'calculate',
   component: DisplayComponent,
